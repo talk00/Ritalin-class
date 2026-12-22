@@ -40,7 +40,7 @@
   .head h1{margin:14px 0 0; font-size:clamp(30px, 4.6vw, 46px); font-weight:800; color:var(--cream); line-height:1.2}
   .head p{margin:6px 0 0; font-size:clamp(15px, 1.8vw, 18px); font-weight:600; color:#B9C4D8}
 
-  .cards{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:22px; flex:1 0 auto}
+  .cards{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:22px; align-items:stretch}
   @media (max-width:760px){ .cards{grid-template-columns:1fr} }
 
   .card{
@@ -48,8 +48,8 @@
     background:var(--cream); color:var(--ink); text-decoration:none;
     border-radius:22px; border:1px solid rgba(200,155,60,.45);
     border-top:8px solid var(--gold);
-    padding:28px 28px 24px 28px;
-    min-height:220px;
+    padding:28px 28px 22px 28px;
+    min-height:200px;
     box-shadow:0 14px 34px rgba(0,0,0,.28);
     transition:transform .12s ease, box-shadow .12s ease, background .12s ease;
   }
@@ -69,7 +69,7 @@
   .go::after{content:"→"; font-size:22px; line-height:1}
 
   .foot{
-    margin-top:26px; display:flex; align-items:center; justify-content:center; gap:10px;
+    margin-top:auto; padding-top:26px; display:flex; align-items:center; justify-content:center; gap:10px;
     font-size:15px; font-weight:800; color:#C9D2E2; letter-spacing:0.02em;
   }
   .foot i{display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--gold)}
