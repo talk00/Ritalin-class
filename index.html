@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>리톡영어 수업 보드</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="리톡영어">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#0E1F3D">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<style>
+  :root{
+    --navy:#0E1F3D; --navy2:#1B3158; --gold:#C89B3C; --gold-d:#916714; --golds:#FBF1D6;
+    --cream:#F7F5F0; --ink:#1F2430; --gray:#5B6069; --lgray:#8A8F97; --rule:#D5D0C2; --card:#FFFEFB;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0; min-height:100%; background:var(--navy); color:var(--cream)}
+  body{
+    font-family:"Noto Sans CJK KR", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+    letter-spacing:-0.005em; -webkit-user-select:none; user-select:none;
+    background:
+      radial-gradient(1100px 520px at 50% -120px, #1E3762 0%, rgba(14,31,61,0) 70%),
+      var(--navy);
+  }
+  .wrap{
+    max-width:1080px; margin:0 auto;
+    min-height:100vh; min-height:100dvh;
+    padding:calc(34px + env(safe-area-inset-top)) calc(28px + env(safe-area-inset-right)) calc(26px + env(safe-area-inset-bottom)) calc(28px + env(safe-area-inset-left));
+    display:flex; flex-direction:column;
+  }
+  .head{display:flex; flex-direction:column; gap:6px; margin-bottom:26px}
+  .brand{display:flex; align-items:center; gap:12px}
+  .brand-bar{width:12px; height:30px; border-radius:3px; background:var(--gold); flex:0 0 auto}
+  .brand-name{font-size:30px; font-weight:800; color:var(--cream); letter-spacing:-0.01em}
+  .brand-sub{font-size:15px; font-weight:700; color:var(--gold); letter-spacing:0.04em; margin-left:2px}
+  .head h1{margin:14px 0 0; font-size:clamp(30px, 4.6vw, 46px); font-weight:800; color:var(--cream); line-height:1.2}
+  .head p{margin:6px 0 0; font-size:clamp(15px, 1.8vw, 18px); font-weight:600; color:#B9C4D8}
+
+  .cards{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:22px; flex:1 0 auto}
+  @media (max-width:760px){ .cards{grid-template-columns:1fr} }
+
+  .card{
+    position:relative; display:flex; flex-direction:column; gap:8px;
+    background:var(--cream); color:var(--ink); text-decoration:none;
+    border-radius:22px; border:1px solid rgba(200,155,60,.45);
+    border-top:8px solid var(--gold);
+    padding:28px 28px 24px 28px;
+    min-height:220px;
+    box-shadow:0 14px 34px rgba(0,0,0,.28);
+    transition:transform .12s ease, box-shadow .12s ease, background .12s ease;
+  }
+  .card:active{transform:scale(.985); background:#EFEBE0; box-shadow:0 6px 18px rgba(0,0,0,.28)}
+  @media (hover:hover){ .card:hover{transform:translateY(-3px); box-shadow:0 20px 44px rgba(0,0,0,.34)} }
+  .kicker{
+    align-self:flex-start; font-size:14px; font-weight:800; color:var(--gold-d);
+    background:var(--golds); border:1px solid #E6D39B; border-radius:999px; padding:5px 12px;
+  }
+  .title{font-size:clamp(24px, 2.8vw, 32px); font-weight:800; color:var(--navy); line-height:1.28; margin-top:6px; word-break:keep-all}
+  .subtitle{font-size:clamp(17px, 2vw, 21px); font-weight:700; color:var(--navy2); line-height:1.35}
+  .meta{font-size:15px; font-weight:600; color:var(--gray); line-height:1.5; margin-top:2px}
+  .go{
+    margin-top:auto; padding-top:18px; display:flex; align-items:center; justify-content:space-between;
+    font-size:17px; font-weight:800; color:var(--gold-d);
+  }
+  .go::after{content:"→"; font-size:22px; line-height:1}
+
+  .foot{
+    margin-top:26px; display:flex; align-items:center; justify-content:center; gap:10px;
+    font-size:15px; font-weight:800; color:#C9D2E2; letter-spacing:0.02em;
+  }
+  .foot i{display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--gold)}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="head">
+    <div class="brand">
+      <span class="brand-bar"></span>
+      <span class="brand-name">리톡영어</span>
+      <span class="brand-sub">RITALK</span>
+    </div>
+    <h1>수업 보드</h1>
+    <p>오늘 수업에 쓸 교재를 골라 주세요.</p>
+  </header>
+
+  <nav class="cards" aria-label="수업 교재 선택">
+    <a class="card" href="./gram3-p34/">
+      <span class="kicker">문법</span>
+      <div class="title">📘 문법이 쓰기다 기본 3 · 수동태 &amp; 조동사</div>
+      <div class="meta">Part 3~4 · 6단원 · 164장 · 문장별 소리</div>
+      <div class="go">수업 시작</div>
+    </a>
+    <a class="card" href="./read101-ch01/">
+      <span class="kicker">독해</span>
+      <div class="title">📺 독해 101 주제별 Ch01</div>
+      <div class="meta">지문 11개 · 문제 28개 · MP3 소리</div>
+      <div class="go">수업 시작</div>
+    </a>
+  </nav>
+
+  <div class="foot"><i></i>리톡영어<i></i></div>
+</main>
+</body>
+</html>
