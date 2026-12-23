@@ -10,8 +10,13 @@
  *  - 도구: 펜(빨강·파랑·검정) / 형광펜(노랑·민트) / 지우개 / 굵기(얇게·굵게) / 되돌리기 / 이 장 지우기 / 닫기.
  *  - 「펜만」 모드(아이패드 기본): pointerType==='pen'만 그리기, 손가락 터치는 기존 버튼으로 통과(팜 리젝션 보완).
  *  - 「손+펜」 모드(PC·안드로이드 기본): 손가락·마우스·펜 모두 그리기.
+ *  - iPadOS Safari 애플펜슬 보호(v2): 펜 ON 동안 문서 캡처 단계에서 stylus 터치(touchType==='stylus')의
+ *    touchstart/touchmove/touchend/touchcancel 기본 동작을 막고(스크롤·텍스트 선택·Scribble 차단),
+ *    #slideArea에 rt-pen-active 클래스(-webkit-user-select:none 등)를 붙인다. 손가락(direct)은 그대로 통과.
+ *    pointercancel로 획이 끊기면 2점 이상 그려진 조각은 확정(commit)한다.
  *  - 벡터 획(정규화 좌표 0~1)으로 저장 → 화면 크기·회전(resize)에도 선이 유지.
  *  - 슬라이드(__ritok.app.idx)별로 필기를 따로 보존(Map) → 슬라이드 이동 후 돌아와도 그대로.
+ *  - 수정 후에는 각 앱의 스크립트 태그를 ?v=2로 올려 캐시를 갱신한다.
  */
 (function () {
   'use strict';
@@ -48,6 +53,8 @@
   var active = null;              // 진행 중 획 { id, stroke, rect, type }
   var lastStrokeAt = 0;
   var lastUiDownAt = 0;           // 펜만 모드에서 손가락·마우스가 UI를 누른 시각
+  var stylusTouchIds = {};        // iPadOS Safari에서 스타일러스로 시작해 기본 동작을 막고 있는 터치 identifier
+  var touchGuardBound = false;    // 문서 터치 가드 리스너가 붙어 있는지
 
   var stage, slideArea, toggleBtn, toolbar;
   var commitCv, liveCv, commitCtx, liveCtx;
@@ -92,6 +99,8 @@
       /* 슬라이드 영역 위 투명 필기 레이어 */
       '.rt-pen-canvas{position:absolute; left:0; top:58px; width:100%; height:730px; z-index:15; pointer-events:none;',
       '  touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;}',
+      /* 펜 ON 동안 슬라이드 영역의 텍스트 선택·롱프레스 콜아웃·Scribble 간섭 방지 (펜 OFF 시 제거) */
+      '#slideArea.rt-pen-active, #slideArea.rt-pen-active *{-webkit-user-select:none; user-select:none; -webkit-touch-callout:none;}',
       /* 플로팅 펜 버튼 (스테이지 안, 내비바 오른쪽 빈 자리) */
       '.rt-pen-toggle{position:absolute; z-index:40; display:inline-flex; align-items:center; justify-content:center; gap:8px;',
       '  height:44px; padding:0 16px; border-radius:12px; border:2px solid #C89B3C; background:#FFFEFB; color:#0E1F3D;',
@@ -530,6 +539,11 @@
     var drawAll = S.on && S.mode === 'all';
     liveCv.style.pointerEvents = drawAll ? 'auto' : 'none';
     commitCv.style.pointerEvents = 'none';
+    if (slideArea) {
+      if (S.on) slideArea.classList.add('rt-pen-active');
+      else slideArea.classList.remove('rt-pen-active');
+    }
+    if (S.on) attachTouchGuard(); else detachTouchGuard();
   }
 
   function setPen(on) {
@@ -677,7 +691,9 @@
       // 손+펜 모드: 이벤트는 슬라이드 위 라이브 캔버스에서만 시작된다
       if (e.target !== liveCv) return;
     }
-    if (e.cancelable) e.preventDefault();
+    // 애플펜슬(pointerType==='pen')은 어떤 경우에도 기본 동작(스크롤·선택)을 막고 획을 시작한다
+    if (isPen) e.preventDefault();
+    else if (e.cancelable) e.preventDefault();
     e.stopPropagation();
     startStroke(e);
   }
@@ -699,7 +715,13 @@
     if (e.pointerId !== active.id) return;
     if (e.cancelable) e.preventDefault();
     e.stopPropagation();
-    if (e.type === 'pointercancel') cancelStroke(); else finishStroke();
+    if (e.type === 'pointercancel') {
+      // iPad Safari가 제스처를 가로챌 때 pointercancel을 보낸다.
+      // 이미 2점 이상 그려진 획은 깜빡 사라지지 않게 확정하고, 점이 하나뿐이면 버린다.
+      if (active.stroke.pts.length >= 2) finishStroke(); else cancelStroke();
+      return;
+    }
+    finishStroke();
   }
 
   function onClickCapture(e) {
@@ -711,6 +733,79 @@
     if (S.mode === 'penonly' && (Date.now() - lastStrokeAt) < 300 && (Date.now() - lastUiDownAt) > 120) {
       e.preventDefault(); e.stopPropagation();
     }
+  }
+
+  /* ------------------------------------------------------------ iPadOS Safari 애플펜슬 터치 가드 */
+  // iPad Safari는 pointer-events:none 캔버스 아래 DOM에 애플펜슬이 닿으면 그 요소의 touch-action 기준으로
+  // 스크롤·텍스트 선택·Scribble을 시작하고 pointercancel을 보낸다. 펜 ON 동안 문서 캡처 단계에서
+  // touch 이벤트를 먼저 받아 stylus 터치(touchType==='stylus')만 기본 동작을 막는다.
+  // 손가락 터치(touchType==='direct')와 [data-rt-pen-ui] 버튼 위 터치는 절대 막지 않는다.
+  var TOUCH_GUARD_OPTS = { passive: false, capture: true };
+
+  function isStylusTouch(t) { return !!t && t.touchType === 'stylus'; }
+
+  function touchInCanvas(t) {
+    if (!liveCv) return false;
+    var r = liveCv.getBoundingClientRect();
+    return t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom;
+  }
+
+  function onTouchGuardStart(e) {
+    if (!S.on) return;
+    var list = e.changedTouches || [];
+    var block = false;
+    var ui = isUiTarget(e.target);
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (!isStylusTouch(t)) continue;          // 손가락(direct)은 기존 버튼 클릭 그대로
+      if (ui) continue;                          // [data-rt-pen-ui] 툴바·펜 버튼 위 터치는 막지 않음
+      if (!touchInCanvas(t)) continue;           // 상단바·내비바 버튼 위 펜 터치도 그대로 통과
+      stylusTouchIds[t.identifier] = true;
+      block = true;
+    }
+    if (block && e.cancelable) e.preventDefault();
+  }
+
+  function onTouchGuardMove(e) {
+    if (!S.on) return;
+    var list = e.touches || [];
+    var block = false;
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (isStylusTouch(t) && stylusTouchIds[t.identifier]) { block = true; break; }
+    }
+    if (block && e.cancelable) e.preventDefault();
+  }
+
+  function onTouchGuardEnd(e) {
+    var list = e.changedTouches || [];
+    var block = false;
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (stylusTouchIds[t.identifier]) { block = true; delete stylusTouchIds[t.identifier]; }
+    }
+    if (!S.on || !block) return;
+    if (e.cancelable) e.preventDefault();
+  }
+
+  function attachTouchGuard() {
+    if (touchGuardBound) return;
+    touchGuardBound = true;
+    stylusTouchIds = {};
+    document.addEventListener('touchstart', onTouchGuardStart, TOUCH_GUARD_OPTS);
+    document.addEventListener('touchmove', onTouchGuardMove, TOUCH_GUARD_OPTS);
+    document.addEventListener('touchend', onTouchGuardEnd, TOUCH_GUARD_OPTS);
+    document.addEventListener('touchcancel', onTouchGuardEnd, TOUCH_GUARD_OPTS);
+  }
+
+  function detachTouchGuard() {
+    if (!touchGuardBound) return;
+    touchGuardBound = false;
+    stylusTouchIds = {};
+    document.removeEventListener('touchstart', onTouchGuardStart, true);
+    document.removeEventListener('touchmove', onTouchGuardMove, true);
+    document.removeEventListener('touchend', onTouchGuardEnd, true);
+    document.removeEventListener('touchcancel', onTouchGuardEnd, true);
   }
 
   function bindEvents() {
@@ -789,6 +884,7 @@
       undoMap: undoByKey,
       slideKey: slideKey,
       setPen: setPen,
+      isTouchGuardBound: function () { return touchGuardBound; },
       undo: doUndo,
       clear: doClear,
       redraw: redraw
